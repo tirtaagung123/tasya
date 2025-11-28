@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Love Animation</title>
+  <style>
+    :root{
+      --bg1: #0f1724;
+      --bg2: #2b0f3a;
+      --accent: #ff3860;
+      --accent2: #ff8fb1;
+      --glass: rgba(255,255,255,0.06);
+      --font: 'Poppins', system-ui, sans-serif;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:var(--font)}
+    body{
+      display:flex;align-items:center;justify-content:center;
+      background: radial-gradient(1200px 600px at 10% 10%, rgba(255,120,150,0.06), transparent),
+                  linear-gradient(120deg,var(--bg1),var(--bg2));
+      color:#fff;overflow:hidden;padding:24px
+    }
+
+    .card{
+      width:min(920px,96vw);max-width:980px;
+      background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
+      border-radius:18px;padding:28px;backdrop-filter:blur(6px);
+      box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+      display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:center;
+      position:relative; /* penting agar floaters & canvas relatif ke kartu */
+      overflow:visible;
+    }
+
+    @media (max-width:880px){.card{grid-template-columns:1fr;}}
+
+    .left{padding:18px}
+    h1{margin:0 0 12px;font-size:34px;letter-spacing:0.2px}
+    p.lead{margin:0 0 18px;color:rgba(255,255,255,0.86)}
+
+    .heart-wrap{display:flex;gap:16px;align-items:center}
+    /* heart is circular background containing a CSS heart shape */
+    .heart{
+      width:170px;height:170px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+      background: radial-gradient(circle at 30% 30%, var(--accent2), var(--accent));
+      position:relative;cursor:pointer;box-shadow: 0 8px 30px rgba(255,56,96,0.18);
+      transform-origin:center center;
+      transition:transform .12s ease;
+    }
+    .heart:active{transform:scale(.96)}
+
+    /* actual heart shape centered inside the circle */
+    .heart .heart-shape{
+      width:110px;height:110px;position:relative;transform:rotate(-45deg);
+    }
+    .heart .heart-shape:before,
+    .heart .heart-shape:after{
+      content:"";position:absolute;width:70px;height:70px;border-radius:50%;background:transparent;left:0;top:-12px;
+      box-shadow: inset 0 -6px 18px rgba(255,255,255,0.06);
+    }
+    .heart .heart-shape:after{left:40px}
+
+    .pulse{animation:beat 1200ms infinite ease-in-out;}
+    @keyframes beat{
+      0%{transform:scale(1)}
+      25%{transform:scale(1.08)}
+      50%{transform:scale(0.98)}
+      75%{transform:scale(1.06)}
+      100%{transform:scale(1)}
+    }
+
+    .small-hearts{display:flex;flex-direction:column;gap:12px}
+    .mini{width:44px;height:44px;border-radius:50%;background:linear-gradient(180deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;box-shadow:0 8px 18px rgba(255,99,120,0.12)}
+
+    .right{padding:18px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+    .message{
+      background:var(--glass);padding:14px;border-radius:12px;width:100%;min-height:140px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px;color:#fff;overflow:hidden;
+    }
+
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    .btn{background:transparent;border:1px solid rgba(255,255,255,0.08);padding:8px 12px;border-radius:10px;cursor:pointer}
+    .btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent2));border:0;color:#1b0510}
+
+    footer{grid-column:1/-1;text-align:center;font-size:13px;color:rgba(255,255,255,0.6);margin-top:12px}
+
+    /* floating hearts animation - absolute but relative to .card */
+    .floaters{position:absolute;inset:0;pointer-events:none;overflow:visible}
+    .floaters i{position:absolute;display:block;width:18px;height:16px;background:var(--accent);transform:rotate(-45deg);border-radius:4px 4px 0 0;opacity:0.95}
+    .floaters i::before,.floaters i::after{content:'';position:absolute;background:var(--accent);width:12px;height:12px;border-radius:50%}
+    .floaters i::before{top:-6px;left:2px}
+    .floaters i::after{left:6px;top:2px}
+
+    /* confetti canvas sits inside card so coordinates are card-local */
+    #confettiCanvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;border-radius:18px}
+
+    .note{font-size:13px;color:rgba(255,255,255,0.75)}
+  </style>
+</head>
+<body>
+  <div class="card" id="cardRoot">
+    <div class="left">
+      <h1>Untuk seseorang yang istimewa ❤</h1>
+      <p class="lead">Klik atau ketuk hati untuk membuatnya berdetak—lihat kejutan kecil yang muncul untuk pacar kamu.</p>
+
+      <div class="heart-wrap">
+        <div id="mainHeart" class="heart pulse" title="Klik aku!" aria-label="Hati cinta">
+          <div class="heart-shape"></div>
+        </div>
+        <div class="small-hearts">
+          <div class="mini"></div>
+          <div class="mini"></div>
+          <div class="mini"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="right">
+      <div id="messageBox" class="message">Ketik pesanmu di bawah lalu tekan "Tampilkan". Contoh: "Aku sayang kamu, [nama pacar]!"</div>
+
+      <input id="textInput" placeholder="Tulis pesannya di sini..." style="width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:#fff;outline:none">
+      <div class="controls">
+        <button id="showBtn" class="btn primary">Tampilkan</button>
+        <button id="togglePulse" class="btn">Hentikan/Putar Detak</button>
+        <button id="confettiBtn" class="btn">Banyak Love 🎉</button>
+        <button id="downloadBtn" class="btn">Simpan sebagai PNG</button>
+      </div>
+      <div class="note">Tip: ganti warna di <code>--accent</code> di CSS untuk suasana yang berbeda.</div>
+    </div>
+
+    <footer>Semoga disukai—selamat membuat momen manis 💌</footer>
+
+    <div class="floaters" id="floaters"></div>
+    <canvas id="confettiCanvas"></canvas>
+  </div>
+
+  <script>
+    (function(){
+      const card = document.getElementById('cardRoot');
+      const mainHeart = document.getElementById('mainHeart');
+      const messageBox = document.getElementById('messageBox');
+      const textInput = document.getElementById('textInput');
+      const showBtn = document.getElementById('showBtn');
+      const togglePulse = document.getElementById('togglePulse');
+      const confettiBtn = document.getElementById('confettiBtn');
+      const floaters = document.getElementById('floaters');
+      const confettiCanvas = document.getElementById('confettiCanvas');
+
+      // safe getContext
+      const ctx = confettiCanvas && confettiCanvas.getContext ? confettiCanvas.getContext('2d') : null;
+
+      // resize canvas to card size (devicePixelRatio aware)
+      function resizeCanvas(){
+        const rect = card.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        confettiCanvas.width = Math.max(1, Math.round(rect.width * dpr));
+        confettiCanvas.height = Math.max(1, Math.round(rect.height * dpr));
+        confettiCanvas.style.width = rect.width + 'px';
+        confettiCanvas.style.height = rect.height + 'px';
+        if(ctx) ctx.setTransform(dpr,0,0,dpr,0,0); // handle high-DPI
+      }
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('orientationchange', resizeCanvas);
+      resizeCanvas();
+
+      // Floating heart spawn (position relative to card)
+      function spawnFloatingHeart(){
+        const el = document.createElement('i');
+        const size = 10 + Math.random()*18;
+        el.style.width = size + 'px';
+        el.style.height = (size*0.9) + 'px';
+        const rect = card.getBoundingClientRect();
+        const left = 10 + Math.random() * (rect.width - 40);
+        el.style.left = left + 'px';
+        el.style.bottom = '28px';
+        el.style.opacity = (Math.random()*0.6 + 0.3).toFixed(2);
+        floaters.appendChild(el);
+
+        const dur = 3000 + Math.random()*2200;
+        el.animate([
+          { transform: 'translateY(0) scale(1)', opacity: el.style.opacity },
+          { transform: translateY(-${160 + Math.random()*220}px) scale(1.15), opacity: 0 }
+        ], { duration: dur, easing: 'cubic-bezier(.2,.7,.2,1)' }).onfinish = () => el.remove();
+      }
+
+      function burstHearts(n=8){
+        for(let i=0;i<n;i++) setTimeout(spawnFloatingHeart, i*80);
+      }
+
+      // confetti particles
+      let particles = [];
+      function launchConfetti(count=50, sx = null, sy = null){
+        if(!ctx) return;
+        const rect = card.getBoundingClientRect();
+        sx = sx === null ? rect.width/2 : sx;
+        sy = sy === null ? rect.height/3 : sy;
+        for(let i=0;i<count;i++){
+          particles.push({
+            x: sx + (Math.random()-0.5)*rect.width*0.4,
+            y: sy + (Math.random()-0.5)*rect.height*0.2,
+            vx: (Math.random()-0.5)*6,
+            vy: (Math.random()-4)*6 - 2,
+            life: 0,
+            size: 6 + Math.random()*12,
+            rot: Math.random()*Math.PI*2,
+            drift: (Math.random()-0.5)*0.02,
+            color: rgba(255,56,96,1)
+          });
+        }
+        if(!animating) animate();
+      }
+
+      function drawHeartLocal(x,y,s,rot, color, alpha){
+        if(!ctx) return;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rot);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0,-s/2);
+        ctx.bezierCurveTo(s/2,-s*1.1, s*1.4,-s*0.2, 0,s);
+        ctx.bezierCurveTo(-s*1.4,-s*0.2, -s/2,-s*1.1, 0,-s/2);
+        ctx.fill();
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+
+      let animating = false;
+      function animate(){
+        if(!ctx) return;
+        animating = true;
+        ctx.clearRect(0,0,confettiCanvas.width, confettiCanvas.height);
+        // convert particle coordinates because canvas has dpr transform set; we used card-local coords so it's fine
+        for(let i=particles.length-1;i>=0;i--){
+          const p = particles[i];
+          p.life += 1/60;
+          p.vy += 0.12;
+          p.x += p.vx + p.drift;
+          p.y += p.vy;
+          p.rot += 0.06;
+          const alpha = Math.max(0, 1 - p.life*0.9);
+          drawHeartLocal(p.x, p.y, p.size, p.rot, p.color, alpha);
+          if(p.y > (card.getBoundingClientRect().height + 80) || alpha <= 0) particles.splice(i,1);
+        }
+        if(particles.length>0) requestAnimationFrame(animate);
+        else animating = false;
+      }
+
+      // UI events
+      showBtn.addEventListener('click', ()=>{
+        const txt = textInput.value.trim() || 'Aku sayang kamu 💖';
+        messageBox.textContent = txt;
+        burstHearts(12);
+      });
+
+      mainHeart.addEventListener('click', ()=>{
+        mainHeart.classList.remove('pulse');
+        void mainHeart.offsetWidth;
+        mainHeart.classList.add('pulse');
+        spawnFloatingHeart();
+      });
+
+      togglePulse.addEventListener('click', ()=> mainHeart.classList.toggle('pulse'));
+
+      confettiBtn.addEventListener('click', ()=> {
+        const rect = card.getBoundingClientRect();
+        launchConfetti(70, rect.width/2, rect.height/3);
+        burstHearts(18);
+      });
+
+      // download card as PNG using SVG foreignObject technique
+      document.getElementById('downloadBtn').addEventListener('click', ()=>{
+        try{
+          const node = card;
+          const rect = node.getBoundingClientRect();
+          const clone = node.cloneNode(true);
+
+          // Remove interactive-only elements that break rendering (like canvas and animations)
+          const canv = clone.querySelectorAll('canvas');
+          canv.forEach(c => c.remove());
+          // floaters may contain animated <i> elements; remove them to get static snapshot
+          const fl = clone.querySelector('.floaters');
+          if(fl) fl.remove();
+
+          // inline basic font-family style to reduce rendering differences
+          clone.style.boxSizing = 'border-box';
+          clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+
+          const serialized = new XMLSerializer().serializeToString(clone);
+          const svg = <?xml version="1.0" encoding="utf-8"?>\n +
+            <svg xmlns='http://www.w3.org/2000/svg' width='${Math.round(rect.width)}' height='${Math.round(rect.height)}'> +
+            <foreignObject width='100%' height='100%'> +
+            serialized +
+            </foreignObject></svg>;
+          const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+
+          const img = new Image();
+          img.onload = function(){
+            const canvas = document.createElement('canvas');
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.round(rect.width * dpr);
+            canvas.height = Math.round(rect.height * dpr);
+            canvas.style.width = rect.width + 'px';
+            canvas.style.height = rect.height + 'px';
+            const c = canvas.getContext('2d');
+            c.scale(dpr, dpr);
+            c.drawImage(img, 0, 0);
+            const png = canvas.toDataURL('image/png');
+            const a = document.createElement('a'); a.href = png; a.download = 'love-card.png'; a.click();
+          };
+          img.onerror = () => alert('Gagal membuat gambar. Coba gunakan Chrome/Firefox terbaru.');
+          img.src = url;
+        }catch(err){
+          alert('Gagal menyimpan: ' + err.message);
+        }
+      });
+
+      // enter key acts like show
+      textInput.addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ showBtn.click(); textInput.blur(); }});
+
+      // initial small burst
+      setTimeout(()=> burstHearts(10), 550);
+
+      // ensure canvas correct after layout
+      setTimeout(resizeCanvas, 200);
+    })();
+  </script>
+</body>
+</html>
